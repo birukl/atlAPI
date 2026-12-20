@@ -2,8 +2,31 @@ name: tg-ai-answer-api
 
 on:
   workflow_dispatch:        # start it by hand: Actions tab -> Run workflow
+    inputs:
+      model:
+        description: "Text model (for text questions)"
+        type: choice
+        default: "openai/gpt-oss-20b"
+        options:
+          - openai/gpt-oss-20b
+          - openai/gpt-oss-120b
+          - qwen/qwen3.8-27b
+          - allam-2-7b
+      vision_model:
+        description: "Photo model (for photo questions)"
+        type: choice
+        default: "qwen/qwen3.8-27b"
+        options:
+          - qwen/qwen3.8-27b
+          - openai/gpt-oss-20b
+          - openai/gpt-oss-120b
+          - allam-2-7b
+      armed:
+        description: "Answer? (off = only listen)"
+        type: boolean
+        default: true
   # schedule:               # optional: auto-start (UTC time), remove the # to use
-  #   - cron: "0 6 * * *"
+  #   - cron: "0 6 * * *"   # (scheduled runs use the defaults after || below)
 
 # never run two copies at once (same session twice = AuthKeyDuplicatedError)
 concurrency:
@@ -33,10 +56,11 @@ jobs:
           AI_API: ${{ secrets.AI_API }}
           CHANNEL: ${{ secrets.CHANNEL }}
           TARGET: ${{ secrets.TARGET }}
-          ARMED: "true"                      # false = only listen
+          MODEL: ${{ inputs.model || 'openai/gpt-oss-20b' }}
+          VISION_MODEL: ${{ inputs.vision_model || 'qwen/qwen3.8-27b' }}
+          ARMED: ${{ inputs.armed == false && 'false' || 'true' }}
           PYTHONUNBUFFERED: "1"              # logs show live
           # optional tweaks (remove the # to use):
-          # MODEL: "llama-3.1-8b-instant"
           # MAX_TOKENS: "60"
           # BACKUP_DELAY: "0"
           # OTHER_ACCOUNTS: ""

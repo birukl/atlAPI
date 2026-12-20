@@ -1,0 +1,44 @@
+name: tg-ai-answer-api
+
+on:
+  workflow_dispatch:        # start it by hand: Actions tab -> Run workflow
+  # schedule:               # optional: auto-start (UTC time), remove the # to use
+  #   - cron: "0 6 * * *"
+
+# never run two copies at once (same session twice = AuthKeyDuplicatedError)
+concurrency:
+  group: tg-ai-answer-api
+  cancel-in-progress: true
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150    # stops after 2h30; max allowed is 360
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install telethon aiohttp
+
+      - name: Run
+        env:
+          API_ID: ${{ secrets.API_ID }}
+          API_HASH: ${{ secrets.API_HASH }}
+          SESSION: ${{ secrets.SESSION }}
+          AI_API: ${{ secrets.AI_API }}
+          CHANNEL: ${{ secrets.CHANNEL }}
+          TARGET: ${{ secrets.TARGET }}
+          ARMED: "true"                      # false = only listen
+          PYTHONUNBUFFERED: "1"              # logs show live
+          # optional tweaks (remove the # to use):
+          # MODEL: "llama-3.1-8b-instant"
+          # MAX_TOKENS: "60"
+          # BACKUP_DELAY: "0"
+          # OTHER_ACCOUNTS: ""
+        run: python -u tg_ai_answer_api.py

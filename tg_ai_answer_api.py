@@ -337,6 +337,23 @@ async def show_target():
         print(f"[TARGET] WARNING: could not look up {TARGET!r} ({e.__class__.__name__}) -> check the TARGET secret")
 
 
+async def show_channel():
+    """Startup only: prints channel details (does not slow answers)."""
+    ch = S["channel"]
+    try:
+        full = await client(GetFullChannelRequest(ch))
+        fc = full.full_chat
+        uname = f"@{ch.username}" if getattr(ch, "username", None) else "-"
+        print(f"[CHANNEL] title   : {getattr(ch, 'title', '-')}  ({uname})")
+        print(f"[CHANNEL] id      : {S['channel_id']}")
+        print(f"[CHANNEL] members : {getattr(fc, 'participants_count', '-')}")
+        print(f"[CHANNEL] about   : {(fc.about or '-')[:100]}")
+        linked = getattr(fc, "linked_chat_id", None)
+        print(f"[CHANNEL] comments: {'ON (discussion group id=' + str(linked) + ')' if linked else 'OFF / no discussion group'}")
+    except Exception as e:
+        print(f"[CHANNEL] could not read details ({e.__class__.__name__})")
+
+
 async def resolve(v):
     if isinstance(v, int) and v > 0:
         try:
@@ -360,11 +377,17 @@ async def main():
     S["channel"] = await resolve(CHANNEL)
     S["channel_id"] = utils.get_peer_id(S["channel"])
 
-    print(f"[START] account : {me.first_name} (@{me.username})  id={me.id}")
-    print(f"[START] channel : {getattr(S['channel'], 'title', CHANNEL)}  id={S['channel_id']}")
+    name = " ".join(x for x in (me.first_name, me.last_name) if x)
+    print("=" * 50)
+    print(f"[ACCOUNT] name    : {name}")
+    print(f"[ACCOUNT] username: @{me.username}" if me.username else "[ACCOUNT] username: -")
+    print(f"[ACCOUNT] id      : {me.id}")
+    print(f"[ACCOUNT] premium : {bool(getattr(me, 'premium', False))}")
+    await show_channel()
     print(f"[START] api     : {API_URL}  model={MODEL}  vision={VISION_MODEL}")
     print(f"[START] backup  : delay={BACKUP_DELAY}s  others={sorted(OTHER_ACCOUNTS) or '-'}")
     await show_target()
+    print("=" * 50)
 
     # warm-up: opens the HTTPS connection now and tests the key
     t = time.perf_counter()

@@ -57,8 +57,8 @@ if not API_KEY and os.path.exists("api_key.txt"):
         API_KEY = f.read().strip()
 if not API_KEY:
     raise SystemExit("API key missing: set the API_KEY environment variable or create api_key.txt with the key inside.")
-MODEL = os.environ.get("MODEL", "llama-3.1-8b-instant")                 # text questions (fastest)
-VISION_MODEL = os.environ.get("VISION_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct")  # photo questions
+MODEL = os.environ.get("MODEL") or "openai/gpt-oss-20b"                 # text questions (fastest)
+VISION_MODEL = os.environ.get("VISION_MODEL") or "qwen/qwen3.8-27b"  # photo questions
 MAX_TOKENS = int(os.environ.get("MAX_TOKENS", "60"))      # short answer = faster
 KEEPALIVE = float(os.environ.get("KEEPALIVE", "45"))      # tiny ping every N sec so the connection stays warm (0 = off)
 
@@ -114,9 +114,12 @@ async def ask_api(question: str, photo_bytes: bytes = None):
         "max_tokens": MAX_TOKENS,
         "temperature": 0,
     }
-    if "gpt-oss" in model.lower():            # these models "think" first: keep it short, leave room for the answer
+    ml = model.lower()
+    if "gpt-oss" in ml:                       # these models "think" first: keep it short, leave room for the answer
         body["reasoning_effort"] = "low"
         body["max_tokens"] = max(MAX_TOKENS, 300)
+    elif "qwen" in ml:                        # qwen thinks by default: switch thinking off for speed
+        body["reasoning_effort"] = "none"
     for attempt in range(2):
         try:
             async with S["http"].post(API_URL, json=body) as r:
@@ -124,6 +127,10 @@ async def ask_api(question: str, photo_bytes: bytes = None):
                 if r.status == 200:
                     return clean(data["choices"][0]["message"]["content"])
                 print(f"[API] status {r.status}: {str(data)[:200]}")
+                if r.status == 400 and "reasoning_effort" in body and attempt == 0:
+                    body.pop("reasoning_effort")
+                    body["max_tokens"] = max(MAX_TOKENS, 300)
+                    continue
                 if r.status in (429, 500, 502, 503) and attempt == 0:
                     await asyncio.sleep(0.3)
                     continue
